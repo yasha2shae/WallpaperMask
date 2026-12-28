@@ -1,6 +1,6 @@
 # WallpaperMask
 
-A lightweight Windows desktop utility that visually masks the Test Mode watermark by drawing a matching section of your wallpaper over it. It does **not** disable Test Mode, change boot settings, modify drivers, or patch Windows system files. Intended for development and test machines where Test Mode is deliberately enabled.
+A lightweight Windows utility that visually hides unwanted desktop watermarks, text, and other overlays by drawing a matching section of your wallpaper over a customizable area. It works independently of the watermark's origin and does not modify Windows system settings or files.
 
 ## Download
 
@@ -29,7 +29,7 @@ SHA-256 (original 2.0.0 installer, also in [SHA256SUMS.txt](downloads/v2.0.0/SHA
 3. Double-click the tray icon to adjust the mask rectangle.
 4. Toggle or exit from the tray to reveal the original watermark again.
 
-The overlay is cosmetic only. It does not change Windows activation, signing policy, or the underlying Test Mode state. It is intended for the primary monitor; verify the layout on your own display.
+The overlay is cosmetic only: it covers the selected desktop area without removing the underlying content or altering Windows configuration. It is intended for the primary monitor; verify the layout on your own display.
 
 ## Build from source
 
@@ -43,7 +43,7 @@ The script compiles the application and the self-contained installer into `build
 
 ## Русский
 
-WallpaperMask скрывает надпись Test Mode на рабочем столе, накладывая совпадающий фрагмент обоев. Тестовый режим Windows при этом остаётся включённым. Программа не меняет загрузочные параметры, драйверы или системные файлы.
+WallpaperMask визуально скрывает водяные знаки, надписи и другие нежелательные элементы на рабочем столе Windows, накладывая совпадающий фрагмент обоев на выбранную область. Программа не изменяет настройки или системные файлы Windows.
 
 Поддерживаются Windows 10/11 x64, выбор русского или английского языка, настройка размеров и положения маски, значок в трее и опциональный автозапуск. Установщик не подписан цифровой подписью.
 
