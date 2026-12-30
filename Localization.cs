@@ -62,8 +62,10 @@ namespace WallpaperMaskCommon {
         internal static bool IsRtl(string language){return language=="he"||language=="ar";}
         internal static string Read(){
             using(RegistryKey k=Registry.CurrentUser.OpenSubKey(@"Software\WallpaperMask"))
-                return k==null?SystemLanguage():Normalize(Convert.ToString(k.GetValue("Language",SystemLanguage())));
+                return ReadLanguage(k,SystemLanguage());
         }
+        internal static string ReadLanguage(RegistryKey key,string fallback){return Normalize(key==null?fallback:Convert.ToString(key.GetValue("Language",fallback)));}
+        internal static void WriteLanguage(RegistryKey key,string language){key.SetValue("Language",Normalize(language),RegistryValueKind.String);}
         internal static string T(string lang,string en,string ru){
             string[] row;
             if(Text.TryGetValue(en,out row))return row[Index(lang)];
@@ -117,7 +119,7 @@ namespace WallpaperMaskCommon {
             f.SuspendLayout();
             try{
                 // Mirror logical bounds explicitly, including nested cards. Paths and numeric values remain LTR.
-                f.RightToLeftLayout=false;f.RightToLeft=rtl?RightToLeft.Yes:RightToLeft.No;
+                // Do not change the live Form.RightToLeft property: WinForms recreates its handle and cancels modal dialogs. Child controls are mirrored explicitly.
                 foreach(var item in bounds){
                     Control c=item.Key;Rectangle b=item.Value;
                     c.Bounds=rtl?new Rectangle(c.Parent.ClientSize.Width-b.Right,b.Y,b.Width,b.Height):b;

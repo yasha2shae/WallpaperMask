@@ -10,8 +10,8 @@ using WallpaperMaskCommon;
 [assembly: System.Reflection.AssemblyTitle("WallpaperMask")]
 [assembly: System.Reflection.AssemblyProduct("WallpaperMask")]
 [assembly: System.Reflection.AssemblyCompany("2shae")]
-[assembly: System.Reflection.AssemblyVersion("2.1.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.1.0.0")]
+[assembly: System.Reflection.AssemblyVersion("2.1.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.1.1.0")]
 
 namespace WallpaperMask {
     // Desktop-only cosmetic overlay. No driver, boot, system-file, or Explorer-memory changes.
@@ -282,7 +282,7 @@ namespace WallpaperMask {
                 if(k!=null) {
                     width=ReadSetting(k,"Width",320,100,700);height=ReadSetting(k,"Height",94,30,250);
                     offsetX=ReadSetting(k,"OffsetX",0,0,200);offsetY=ReadSetting(k,"OffsetY",0,0,200);
-                    language=Localization.Normalize(Convert.ToString(k.GetValue("Language",Localization.SystemLanguage())));
+                    language=Localization.ReadLanguage(k,Localization.SystemLanguage());
                     enabled=ReadSetting(k,"Enabled",1,0,1)==1;
                 }
             }
@@ -324,7 +324,7 @@ namespace WallpaperMask {
         void SaveSettings(){using(RegistryKey k=Registry.CurrentUser.CreateSubKey(SettingsKey)){
             k.SetValue("Width",width,RegistryValueKind.DWord);k.SetValue("Height",height,RegistryValueKind.DWord);
             k.SetValue("OffsetX",offsetX,RegistryValueKind.DWord);k.SetValue("OffsetY",offsetY,RegistryValueKind.DWord);
-            k.SetValue("Language",language,RegistryValueKind.String);
+            Localization.WriteLanguage(k,language);
             k.SetValue("Enabled",enabled?1:0,RegistryValueKind.DWord);
         }}
         void Adjust() {
@@ -392,9 +392,46 @@ namespace WallpaperMask {
                 f.SelectLanguage("en");f.VerifyLayout();f.Close();
             }
         }
+        // Test the modal dialog used by the tray, including Save and reopening.
+        static bool ModalCheck(Icon icon,string output) {
+            Localization.Verify();
+            string testKey=@"Software\WallpaperMask-ModalTest-"+Guid.NewGuid().ToString("N");
+            try {
+                using(RegistryKey key=Registry.CurrentUser.CreateSubKey(testKey)) {
+                    key.SetValue("Language","ru");key.SetValue("Width",444,RegistryValueKind.DWord);
+                    foreach(string target in new string[]{"he","ar","ru","ar","he","en"}) {
+                        string previous=Localization.ReadLanguage(key,"en");
+                        using(SettingsDialog f=new SettingsDialog(icon,previous,444,94,0,0,true,false)) {
+                            f.ShowInTaskbar=false;f.Opacity=0;bool clicked=false,changed=false,layoutOk=false;
+                            Timer t=new Timer();t.Interval=180;
+                            t.Tick+=delegate{
+                                if(!changed){changed=true;f.SelectLanguage(target);return;}
+                                t.Stop();
+                                if(f.Visible && f.Language==target){
+                                    try{f.VerifyLayout();layoutOk=true;}catch{}
+                                    clicked=true;((Button)f.AcceptButton).PerformClick();
+                                }
+                            };
+                            t.Start();DialogResult result=f.ShowDialog();t.Dispose();
+                            File.AppendAllText(output,previous+" -> "+target+" visible="+clicked+" layout="+layoutOk+" result="+result+" language="+f.Language+Environment.NewLine);
+                            if(!clicked||!layoutOk||result!=DialogResult.OK||f.Language!=target)return false;
+                            Localization.WriteLanguage(key,f.Language);
+                        }
+                        using(SettingsDialog reopened=new SettingsDialog(icon,Localization.ReadLanguage(key,"en"),444,94,0,0,true,false)) {
+                            reopened.VerifyLayout();
+                            if(reopened.Language!=target||reopened.MaskWidth!=444||(int)key.GetValue("Width")!=444)return false;
+                        }
+                    }
+                }
+                File.AppendAllText(output,"PASS: modal switching, Apply, saved language and reopening"+Environment.NewLine);
+                return true;
+            }finally{Registry.CurrentUser.DeleteSubKeyTree(testKey,false);}
+        }
+
         [STAThread]static void Main(string[] args) {
             Native.EnableDpi();Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
             using(Icon icon=GetAppIcon()) {
+                if(args.Length==2&&args[0]=="--modal-check"){Environment.ExitCode=ModalCheck(icon,args[1])?0:1;return;}
                 if(args.Length==2&&args[0]=="--layout-check"){LayoutCheck(icon,args[1]);return;}
                 bool created;
                 using(System.Threading.Mutex m=new System.Threading.Mutex(true,@"Local\WallpaperMask",out created)) {

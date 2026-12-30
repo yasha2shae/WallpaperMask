@@ -1,4 +1,4 @@
-WallpaperMask 2.1.0 — source package
+WallpaperMask 2.1.1 — source package
 Target: Windows 10/11 x64 with .NET Framework 4.x, no network dependencies.
 Build: Run Build.ps1 in Windows PowerShell from this folder.
 Output: build\WallpaperMask-Setup.exe
@@ -21,3 +21,6 @@ Self-test exercises temporary fresh deployment, upgrade of a different payload,
 SHA-256 verification, shortcuts, locale fallback and settings preservation in an
 isolated test key. Layout checks render the program's own settings and installer
 windows for all 11 locales and test mirrored coordinates and language switching.
+
+  build\WallpaperMask.exe --modal-check "C:\path\to\modal-test.txt"
+The modal regression test switches through Hebrew, Arabic, Russian and English, applies and reopens settings using an isolated temporary registry key.

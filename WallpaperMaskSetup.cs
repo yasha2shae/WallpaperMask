@@ -13,12 +13,12 @@ using WallpaperMaskCommon;
 [assembly:AssemblyProduct("WallpaperMask")]
 [assembly:AssemblyDescription("WallpaperMask installer and uninstaller")]
 [assembly:AssemblyCompany("2shae")]
-[assembly:AssemblyVersion("2.1.0.0")]
-[assembly:AssemblyFileVersion("2.1.0.0")]
+[assembly:AssemblyVersion("2.1.1.0")]
+[assembly:AssemblyFileVersion("2.1.1.0")]
 
 namespace WallpaperMaskInstaller {
     static class Installer {
-        public const string Version="2.1.0";
+        public const string Version="2.1.1";
         public const string SettingsKey=@"Software\WallpaperMask";
         const string RunKey=@"Software\Microsoft\Windows\CurrentVersion\Run";
         const string UninstallKey=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\WallpaperMask";
@@ -128,7 +128,7 @@ namespace WallpaperMaskInstaller {
                 throw;
             }finally{try{Directory.Delete(staging,true);}catch{}}
         }
-        static void WriteLanguage(RegistryKey key,string language){key.SetValue("Language",Localization.Normalize(language),RegistryValueKind.String);}
+        static void WriteLanguage(RegistryKey key,string language){Localization.WriteLanguage(key,language);}
         public static void Install(string lang,bool shortcut,bool startup){
             bool wasRunning=StopApp();
             try{DeployFiles(Folder);}catch{

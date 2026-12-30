@@ -4,14 +4,18 @@ A lightweight Windows utility that visually hides unwanted desktop watermarks, t
 
 ## Download
 
-Version **2.1.0**, Windows 10/11 x64. [Download WallpaperMask-Setup.exe](downloads/v2.1.0/WallpaperMask-Setup.exe?raw=true) or view the [download folder](downloads/v2.1.0/).
+Version **2.1.1**, Windows 10/11 x64. [Download WallpaperMask-Setup.exe](downloads/v2.1.1/WallpaperMask-Setup.exe?raw=true) or view the [download folder](downloads/v2.1.1/).
 
 The installer is not Authenticode-signed; Windows may display an unknown-publisher warning. Verify the release SHA-256 before running it.
 
-SHA-256 (2.1.0 installer, also in [SHA256SUMS.txt](downloads/v2.1.0/SHA256SUMS.txt)):
+SHA-256 (2.1.1 installer, also in [SHA256SUMS.txt](downloads/v2.1.1/SHA256SUMS.txt)):
 ```
-f10864722a75ac911dacf3b5e823a6876a9627d942eee4318d930caa08a04ef9
+09d2e2fcc176c2db542bf8039850725f8db166604cfb68dee1b4d8a30dee737c
 ```
+
+## Version 2.1.1
+
+Fixed the settings dialog closing unexpectedly when switching to Hebrew or Arabic. The selected RTL language now remains active after Apply and reopening settings.
 
 ## Features
 
