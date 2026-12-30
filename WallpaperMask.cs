@@ -5,6 +5,13 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
+using WallpaperMaskCommon;
+
+[assembly: System.Reflection.AssemblyTitle("WallpaperMask")]
+[assembly: System.Reflection.AssemblyProduct("WallpaperMask")]
+[assembly: System.Reflection.AssemblyCompany("2shae")]
+[assembly: System.Reflection.AssemblyVersion("2.1.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.1.0.0")]
 
 namespace WallpaperMask {
     // Desktop-only cosmetic overlay. No driver, boot, system-file, or Explorer-memory changes.
@@ -160,13 +167,6 @@ namespace WallpaperMask {
         }
         protected override void Dispose(bool disposing) {if(disposing&&image!=null){image.Dispose();image=null;}base.Dispose(disposing);}
     }
-    static class L10n {
-        public static string T(string language,string english,string russian) { return language=="ru"?russian:english; }
-        public static string Read() {
-            using(RegistryKey k=Registry.CurrentUser.OpenSubKey(@"Software\WallpaperMask"))
-                return k!=null&&Convert.ToString(k.GetValue("Language","en"))=="ru"?"ru":"en";
-        }
-    }
     sealed class SettingsDialog : Form {
         readonly Label heading, subtitle, geometryTitle, languageLabel, widthLabel, heightLabel, rightLabel, bottomLabel, units;
         readonly ComboBox languages;
@@ -175,18 +175,19 @@ namespace WallpaperMask {
         readonly Button apply, cancel;
         readonly PictureBox logo;
         readonly double scale;
-        public string Language {get{return languages.SelectedIndex==1?"ru":"en";}}
+        readonly ModernLayout layout=new ModernLayout();
+        public string Language {get{return Localization.At(languages.SelectedIndex);}}
         public int MaskWidth {get{return (int)width.Value;}}
         public int MaskHeight {get{return (int)height.Value;}}
         public int RightOffset {get{return (int)right.Value;}}
         public int BottomOffset {get{return (int)bottom.Value;}}
         public bool MaskEnabled {get{return showMask.Checked;}}
         public bool StartWithWindows {get{return startup.Checked;}}
-        string T(string en,string ru){return L10n.T(Language,en,ru);}
-        static readonly Color Ink=Color.FromArgb(31,42,58);
-        static readonly Color Secondary=Color.FromArgb(88,104,125);
-        static readonly Color Canvas=Color.FromArgb(247,249,252);
-        static readonly Color Accent=Color.FromArgb(36,99,210);
+        string T(string en,string ru){return Localization.T(Language,en,ru);}
+        static readonly Color Ink=Color.FromArgb(26,26,26);
+        static readonly Color Secondary=Color.FromArgb(88,88,88);
+        static readonly Color Canvas=Color.FromArgb(243,243,243);
+        static readonly Color Accent=Color.FromArgb(0,95,184);
         int S(int x){return (int)Math.Round(x*scale);}
         TControl Place<TControl>(Control parent,TControl control,int x,int y,int w,int h) where TControl:Control {
             control.SetBounds(S(x),S(y),S(w),S(h));
@@ -198,50 +199,51 @@ namespace WallpaperMask {
             return Place(parent,l,x,y,w,h);
         }
         Panel Card(int y,int h) {
-            Panel p=new Panel();p.BackColor=Color.White;return Place(this,p,20,y,440,h);
+            Panel p=new Panel();p.BackColor=Color.White;return Place(this,p,20,y,520,h);
         }
         public SettingsDialog(Icon appIcon,string language,int w,int h,int x,int y,bool enabled,bool start) {
             scale=Math.Max(1,Native.Dpi()/96.0);
             SuspendLayout();
             AutoScaleMode=AutoScaleMode.None;
-            Font=new Font("Segoe UI",10F,FontStyle.Regular,GraphicsUnit.Point);
+            Font=Localization.UiFont(10F,FontStyle.Regular,false);
             ForeColor=Ink;BackColor=Canvas;Icon=(Icon)appIcon.Clone();
             FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;MinimizeBox=false;StartPosition=FormStartPosition.CenterScreen;
-            AutoSize=false;ClientSize=new Size(S(480),S(506));ShowInTaskbar=true;
+            AutoSize=false;ClientSize=new Size(S(560),S(534));ShowInTaskbar=true;
 
             logo=new PictureBox();logo.SizeMode=PictureBoxSizeMode.Zoom;logo.Image=appIcon.ToBitmap();
             Place(this,logo,22,20,48,48);
-            heading=LabelOf(this,84,15,374,32);heading.Font=new Font("Segoe UI Semibold",17F,FontStyle.Bold,GraphicsUnit.Point);
-            subtitle=LabelOf(this,84,49,374,45);subtitle.TextAlign=ContentAlignment.TopLeft;subtitle.ForeColor=Secondary;
+            heading=LabelOf(this,84,15,454,32);heading.Font=Localization.UiFont(18F,FontStyle.Bold,true);
+            subtitle=LabelOf(this,84,49,454,46);subtitle.TextAlign=ContentAlignment.TopLeft;subtitle.ForeColor=Secondary;
             Panel preferences=Card(102,112);
-            languageLabel=LabelOf(preferences,16,9,250,36);
-            languages=new ComboBox();languages.DropDownStyle=ComboBoxStyle.DropDownList;languages.Items.AddRange(new object[]{"English","Русский"});
-            Place(preferences,languages,274,14,150,28);
+            languageLabel=LabelOf(preferences,16,9,264,36);
+            languages=new ComboBox();languages.DropDownStyle=ComboBoxStyle.DropDownList;languages.Items.AddRange(Localization.Names);
+            Place(preferences,languages,300,14,204,30);
             showMask=new CheckBox();showMask.AutoSize=false;showMask.Checked=enabled;
-            Place(preferences,showMask,16,45,408,28);
+            Place(preferences,showMask,16,45,488,28);
             startup=new CheckBox();startup.AutoSize=false;startup.Checked=start;
-            Place(preferences,startup,16,77,408,28);
+            Place(preferences,startup,16,77,488,28);
 
             Panel geometry=Card(224,188);
-            geometryTitle=LabelOf(geometry,16,7,408,29);geometryTitle.Font=new Font("Segoe UI Semibold",11F,FontStyle.Bold);
-            widthLabel=LabelOf(geometry,16,39,260,32);width=NumberOf(geometry,w,100,700,42);
-            heightLabel=LabelOf(geometry,16,75,260,32);height=NumberOf(geometry,h,30,250,78);
-            rightLabel=LabelOf(geometry,16,111,260,32);right=NumberOf(geometry,x,0,200,114);
-            bottomLabel=LabelOf(geometry,16,147,260,32);bottom=NumberOf(geometry,y,0,200,150);
-            units=LabelOf(this,23,416,434,35);units.ForeColor=Secondary;units.Font=new Font("Segoe UI",9F);
+            geometryTitle=LabelOf(geometry,16,7,488,29);geometryTitle.Font=Localization.UiFont(11F,FontStyle.Bold,true);
+            widthLabel=LabelOf(geometry,16,39,328,32);width=NumberOf(geometry,w,100,700,42);
+            heightLabel=LabelOf(geometry,16,75,328,32);height=NumberOf(geometry,h,30,250,78);
+            rightLabel=LabelOf(geometry,16,111,328,32);right=NumberOf(geometry,x,0,200,114);
+            bottomLabel=LabelOf(geometry,16,147,328,32);bottom=NumberOf(geometry,y,0,200,150);
+            units=LabelOf(this,23,416,514,52);units.ForeColor=Secondary;units.Font=Localization.UiFont(9F,FontStyle.Regular,false);
 
             apply=new Button();apply.FlatStyle=FlatStyle.Flat;apply.FlatAppearance.BorderSize=0;apply.BackColor=Accent;apply.ForeColor=Color.White;apply.DialogResult=DialogResult.OK;
-            cancel=new Button();cancel.FlatStyle=FlatStyle.Flat;cancel.FlatAppearance.BorderColor=Color.FromArgb(204,213,226);cancel.BackColor=Color.White;cancel.ForeColor=Ink;cancel.DialogResult=DialogResult.Cancel;
-            Place(this,cancel,218,460,112,36);Place(this,apply,340,460,120,36);
+            cancel=new Button();cancel.FlatStyle=FlatStyle.Flat;cancel.FlatAppearance.BorderColor=Color.FromArgb(205,205,205);cancel.BackColor=Color.White;cancel.ForeColor=Ink;cancel.DialogResult=DialogResult.Cancel;
+            Place(this,cancel,250,482,140,38);Place(this,apply,402,482,138,38);
             AcceptButton=apply;CancelButton=cancel;
-            languages.SelectedIndex=language=="ru"?1:0;
+            layout.Capture(this);
+            languages.SelectedIndex=Localization.Index(language);
             languages.SelectedIndexChanged+=delegate {UpdateLanguage();};
             UpdateLanguage();
             ResumeLayout(true);
         }
         NumericUpDown NumberOf(Control parent,int v,int min,int max,int y) {
             NumericUpDown n=new NumericUpDown();n.Minimum=min;n.Maximum=max;n.Value=Math.Max(min,Math.Min(max,v));n.Increment=5;n.TextAlign=HorizontalAlignment.Right;n.ThousandsSeparator=false;
-            return Place(parent,n,300,y,124,28);
+            return Place(parent,n,376,y,128,30);
         }
         void UpdateLanguage() {
             Text=T("WallpaperMask settings","Настройки WallpaperMask");
@@ -256,7 +258,10 @@ namespace WallpaperMask {
             bottomLabel.Text=T("Bottom offset","Отступ снизу");
             units.Text=T("Dimensions are logical pixels (100% display scale).","Размеры указаны в логических пикселях (масштаб 100%).");
             apply.Text=T("Apply","Применить");cancel.Text=T("Cancel","Отмена");
+            layout.Apply(this,Language);
         }
+        internal void VerifyLayout(){layout.Verify(this,Language);}
+        internal void SelectLanguage(string language){languages.SelectedIndex=Localization.Index(language);}
         protected override void Dispose(bool disposing) {if(disposing&&logo!=null&&logo.Image!=null){logo.Image.Dispose();logo.Image=null;}base.Dispose(disposing);}
     }
     sealed class MaskContext : ApplicationContext {
@@ -269,7 +274,7 @@ namespace WallpaperMask {
         const string RunKey=@"Software\Microsoft\Windows\CurrentVersion\Run";
         int width=320,height=94,offsetX=0,offsetY=0;
         bool enabled=true,force=true;
-        string language="en",signature="";
+        string language=Localization.Read(),signature="";
         DateTime nextRefresh=DateTime.MinValue;
         public MaskContext(Icon icon,bool openSettings) {
             appIcon=icon;
@@ -277,12 +282,13 @@ namespace WallpaperMask {
                 if(k!=null) {
                     width=ReadSetting(k,"Width",320,100,700);height=ReadSetting(k,"Height",94,30,250);
                     offsetX=ReadSetting(k,"OffsetX",0,0,200);offsetY=ReadSetting(k,"OffsetY",0,0,200);
-                    language=Convert.ToString(k.GetValue("Language","en"))=="ru"?"ru":"en";
+                    language=Localization.Normalize(Convert.ToString(k.GetValue("Language",Localization.SystemLanguage())));
+                    enabled=ReadSetting(k,"Enabled",1,0,1)==1;
                 }
             }
             tray.Icon=appIcon;
             ContextMenuStrip menu=new ContextMenuStrip();
-            enabledItem=new ToolStripMenuItem("",null,delegate {enabled=!enabled;UpdateMenu();force=true;if(!enabled)window.Hide();else Tick(null,EventArgs.Empty);});
+            enabledItem=new ToolStripMenuItem("",null,delegate {enabled=!enabled;SaveSettings();UpdateMenu();force=true;if(!enabled)window.Hide();else Tick(null,EventArgs.Empty);});
             settingsItem=new ToolStripMenuItem("",null,delegate {Adjust();});
             refreshItem=new ToolStripMenuItem("",null,delegate {force=true;Tick(null,EventArgs.Empty);});
             startupItem=new ToolStripMenuItem("",null,delegate {SetStartup(!StartupEnabled());UpdateMenu();});
@@ -293,9 +299,10 @@ namespace WallpaperMask {
             timer.Interval=800;timer.Tick+=Tick;timer.Start();Tick(null,EventArgs.Empty);
             if(openSettings){Timer once=new Timer();once.Interval=300;once.Tick+=delegate {once.Stop();once.Dispose();Adjust();};once.Start();}
         }
-        string T(string en,string ru){return L10n.T(language,en,ru);}
+        string T(string en,string ru){return Localization.T(language,en,ru);}
         void UpdateMenu() {
-            tray.Text=T("WallpaperMask — Test Mode mask","WallpaperMask — маска Test Mode");
+            tray.Text="WallpaperMask";
+            tray.ContextMenuStrip.RightToLeft=Localization.IsRtl(language)?RightToLeft.Yes:RightToLeft.No;
             enabledItem.Text=T("Show mask","Показывать маску");enabledItem.Checked=enabled;
             settingsItem.Text=T("Settings…","Настройки…");
             refreshItem.Text=T("Refresh wallpaper","Обновить обои");
@@ -318,6 +325,7 @@ namespace WallpaperMask {
             k.SetValue("Width",width,RegistryValueKind.DWord);k.SetValue("Height",height,RegistryValueKind.DWord);
             k.SetValue("OffsetX",offsetX,RegistryValueKind.DWord);k.SetValue("OffsetY",offsetY,RegistryValueKind.DWord);
             k.SetValue("Language",language,RegistryValueKind.String);
+            k.SetValue("Enabled",enabled?1:0,RegistryValueKind.DWord);
         }}
         void Adjust() {
             using(SettingsDialog f=new SettingsDialog(appIcon,language,width,height,offsetX,offsetY,enabled,StartupEnabled())) {
@@ -371,15 +379,17 @@ namespace WallpaperMask {
         // Render only this program's own windows for layout verification, never the user's desktop.
         static void LayoutCheck(Icon icon,string dir) {
             Directory.CreateDirectory(dir);
-            foreach(string lang in new string[]{"en","ru"}) {
-                using(SettingsDialog f=new SettingsDialog(icon,lang,320,94,0,0,true,false)) {
-                    f.ShowInTaskbar=false;f.Opacity=0;f.Show();Application.DoEvents();f.PerformLayout();
+            Localization.Verify();
+            using(SettingsDialog f=new SettingsDialog(icon,"en",320,94,0,0,true,false)) {
+                f.ShowInTaskbar=false;f.Opacity=0;f.Show();Application.DoEvents();
+                foreach(string lang in Localization.Codes) {
+                    f.SelectLanguage(lang);Application.DoEvents();f.PerformLayout();f.VerifyLayout();
                     using(Bitmap bm=new Bitmap(f.Width,f.Height)) {
                         f.DrawToBitmap(bm,new Rectangle(0,0,bm.Width,bm.Height));
                         bm.Save(System.IO.Path.Combine(dir,"layout-"+lang+".png"),System.Drawing.Imaging.ImageFormat.Png);
                     }
-                    f.Close();
                 }
+                f.SelectLanguage("en");f.VerifyLayout();f.Close();
             }
         }
         [STAThread]static void Main(string[] args) {
@@ -388,7 +398,7 @@ namespace WallpaperMask {
                 if(args.Length==2&&args[0]=="--layout-check"){LayoutCheck(icon,args[1]);return;}
                 bool created;
                 using(System.Threading.Mutex m=new System.Threading.Mutex(true,@"Local\WallpaperMask",out created)) {
-                    if(!created){MessageBox.Show(L10n.T(L10n.Read(),"WallpaperMask is already running. Open its tray icon.","WallpaperMask уже работает. Открой значок в трее."),"WallpaperMask");return;}
+                    if(!created){MessageBox.Show(Localization.T(Localization.Read(),"WallpaperMask is already running. Open its tray icon.","WallpaperMask уже работает. Открой значок в трее."),"WallpaperMask",MessageBoxButtons.OK,MessageBoxIcon.Information,MessageBoxDefaultButton.Button1,Localization.DialogOptions(Localization.Read()));return;}
                     Application.Run(new MaskContext(icon,args.Length>0&&args[0]=="--settings"));
                     m.ReleaseMutex();
                 }

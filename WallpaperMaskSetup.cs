@@ -7,17 +7,18 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Windows.Forms;
 using Microsoft.Win32;
+using WallpaperMaskCommon;
 
 [assembly:AssemblyTitle("WallpaperMask Setup")]
 [assembly:AssemblyProduct("WallpaperMask")]
 [assembly:AssemblyDescription("WallpaperMask installer and uninstaller")]
 [assembly:AssemblyCompany("2shae")]
-[assembly:AssemblyVersion("2.0.0.0")]
-[assembly:AssemblyFileVersion("2.0.0.0")]
+[assembly:AssemblyVersion("2.1.0.0")]
+[assembly:AssemblyFileVersion("2.1.0.0")]
 
 namespace WallpaperMaskInstaller {
     static class Installer {
-        public const string Version="2.0.0";
+        public const string Version="2.1.0";
         public const string SettingsKey=@"Software\WallpaperMask";
         const string RunKey=@"Software\Microsoft\Windows\CurrentVersion\Run";
         const string UninstallKey=@"Software\Microsoft\Windows\CurrentVersion\Uninstall\WallpaperMask";
@@ -29,10 +30,9 @@ namespace WallpaperMaskInstaller {
         static readonly string PublicDesktop=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory),"WallpaperMask.lnk");
         static readonly string StartMenu=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs),"WallpaperMask.lnk");
         static readonly string OwnExe=Assembly.GetExecutingAssembly().Location;
-        public static string T(string lang,string en,string ru){return lang=="ru"?ru:en;}
+        public static string T(string lang,string en,string ru){return Localization.T(lang,en,ru);}
         public static string CurrentLanguage(){
-            using(RegistryKey k=Registry.CurrentUser.OpenSubKey(SettingsKey))
-                return k==null?"en":Convert.ToString(k.GetValue("Language","en"))=="ru"?"ru":"en";
+            return Localization.Read();
         }
         public static bool Startup(){
             using(RegistryKey k=Registry.CurrentUser.OpenSubKey(RunKey))return k!=null&&k.GetValue("WallpaperMask")!=null;
@@ -128,6 +128,7 @@ namespace WallpaperMaskInstaller {
                 throw;
             }finally{try{Directory.Delete(staging,true);}catch{}}
         }
+        static void WriteLanguage(RegistryKey key,string language){key.SetValue("Language",Localization.Normalize(language),RegistryValueKind.String);}
         public static void Install(string lang,bool shortcut,bool startup){
             bool wasRunning=StopApp();
             try{DeployFiles(Folder);}catch{
@@ -135,7 +136,7 @@ namespace WallpaperMaskInstaller {
                 throw;
             }
             // Only our own language/autostart settings are modified; geometry is retained.
-            using(RegistryKey k=Registry.CurrentUser.CreateSubKey(SettingsKey)){k.SetValue("Language",lang,RegistryValueKind.String);}
+            using(RegistryKey k=Registry.CurrentUser.CreateSubKey(SettingsKey)){WriteLanguage(k,lang);}
             using(RegistryKey k=Registry.CurrentUser.CreateSubKey(RunKey)){
                 if(startup)k.SetValue("WallpaperMask","\""+App+"\"");
                 else k.DeleteValue("WallpaperMask",false);
@@ -175,31 +176,42 @@ namespace WallpaperMaskInstaller {
                 return 0;
             }
             if(MessageBox.Show(T(lang,"Remove WallpaperMask? Your mask geometry will be kept for future installations.","Удалить WallpaperMask? Размеры маски сохранятся для последующей установки."),
-                "WallpaperMask",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return 0;
+                "WallpaperMask",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2,Localization.DialogOptions(lang))!=DialogResult.Yes)return 0;
             try{
                 Remove(lang);
-                MessageBox.Show(T(lang,"WallpaperMask was removed. The original watermark is visible again.","WallpaperMask удалён. Исходная надпись снова отображается."),"WallpaperMask",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                MessageBox.Show(T(lang,"WallpaperMask was removed. The original watermark is visible again.","WallpaperMask удалён. Исходная надпись снова отображается."),"WallpaperMask",MessageBoxButtons.OK,MessageBoxIcon.Information,MessageBoxDefaultButton.Button1,Localization.DialogOptions(lang));
                 return 0;
             }catch(Exception ex){MessageBox.Show(ex.Message,"WallpaperMask",MessageBoxButtons.OK,MessageBoxIcon.Error);return 1;}
         }
         public static void SelfTest(string output){
+            Localization.Verify();
             string tmp=Path.Combine(Path.GetTempPath(),"WallpaperMask-Test-"+Guid.NewGuid().ToString("N"));
             try{
                 DeployFiles(tmp);
                 string a=Hash(File.ReadAllBytes(Path.Combine(tmp,"WallpaperMask.exe")));
-                DeployFiles(tmp); // exercise upgrade replacement path too
+                File.WriteAllBytes(Path.Combine(tmp,"WallpaperMask.exe"),new byte[]{1,2,3}); // simulate older payload
+                DeployFiles(tmp); // exercise upgrade replacing a different payload
                 if(a!=Hash(File.ReadAllBytes(Path.Combine(tmp,"WallpaperMask.exe"))))throw new IOException("Upgrade hash mismatch.");
                 if(Hash(File.ReadAllBytes(OwnExe))!=Hash(File.ReadAllBytes(Path.Combine(tmp,"WallpaperMask-Uninstall.exe"))))throw new IOException("Uninstaller copy mismatch.");
                 string link=Path.Combine(tmp,"test.lnk");
                 Shortcut(link,"ru");if(!OwnShortcut(link))throw new IOException("Shortcut verification failed.");
                 DeleteShortcut(link);if(File.Exists(link))throw new IOException("Shortcut deletion failed.");
-                File.WriteAllText(output,"PASS: embedded payload verification; fresh installation; upgrade; uninstaller copy; shortcut and deletion; SHA-256 "+a);
+                string testKey=@"Software\WallpaperMask-UpgradeTest-"+Guid.NewGuid().ToString("N");
+                try {
+                    using(RegistryKey k=Registry.CurrentUser.CreateSubKey(testKey)){
+                        k.SetValue("Width",444);k.SetValue("Height",111);k.SetValue("OffsetX",12);k.SetValue("OffsetY",34);k.SetValue("Enabled",0);k.SetValue("Language","ru");k.SetValue("FuturePreference","keep");
+                        WriteLanguage(k,"he");
+                        if((int)k.GetValue("Width")!=444||(int)k.GetValue("Height")!=111||(int)k.GetValue("OffsetX")!=12||(int)k.GetValue("OffsetY")!=34||(int)k.GetValue("Enabled")!=0||(string)k.GetValue("FuturePreference")!="keep"||(string)k.GetValue("Language")!="he")throw new IOException("Settings preservation failed.");
+                    }
+                }finally{Registry.CurrentUser.DeleteSubKeyTree(testKey,false);}
+                File.WriteAllText(output,"PASS: 11 locales, fallback, embedded payload verification; fresh deployment; upgrade; preference preservation; uninstaller copy; shortcut and deletion; SHA-256 "+a);
             }finally{if(Directory.Exists(tmp))Directory.Delete(tmp,true);}
         }
     }
 
     sealed class SetupWindow:Form {
         readonly double scale;
+        readonly ModernLayout layout=new ModernLayout();
         readonly ComboBox language;
         readonly Label title,sub,languageLabel,section,folderLabel,note,done;
         readonly TextBox location;
@@ -208,8 +220,8 @@ namespace WallpaperMaskInstaller {
         readonly PictureBox logo;
         readonly bool upgrade;
         bool completed=false;
-        static readonly Color Ink=Color.FromArgb(31,42,58),Muted=Color.FromArgb(88,104,125),Canvas=Color.FromArgb(247,249,252),Accent=Color.FromArgb(36,99,210);
-        string Lang{get{return language.SelectedIndex==1?"ru":"en";}}
+        static readonly Color Ink=Color.FromArgb(26,26,26),Muted=Color.FromArgb(88,88,88),Canvas=Color.FromArgb(243,243,243),Accent=Color.FromArgb(0,95,184);
+        string Lang{get{return Localization.At(language.SelectedIndex);}}
         string T(string en,string ru){return Installer.T(Lang,en,ru);}
         int S(int n){return (int)Math.Round(n*scale);}
         TControl Place<TControl>(Control parent,TControl c,int x,int y,int w,int h)where TControl:Control{
@@ -224,28 +236,28 @@ namespace WallpaperMaskInstaller {
         public SetupWindow(Icon icon,string lang,bool test){
             scale=Math.Max(1,Program.Dpi()/96.0);
             SuspendLayout();AutoScaleMode=AutoScaleMode.None;
-            Font=new Font("Segoe UI",10F,FontStyle.Regular,GraphicsUnit.Point);
+            Font=Localization.UiFont(10F,FontStyle.Regular,false);
             BackColor=Canvas;ForeColor=Ink;Icon=(Icon)icon.Clone();
             FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;MinimizeBox=false;
-            StartPosition=FormStartPosition.CenterScreen;ClientSize=new Size(S(520),S(444));
+            StartPosition=FormStartPosition.CenterScreen;ClientSize=new Size(S(600),S(474));
             upgrade=File.Exists(Installer.App);
             logo=new PictureBox();logo.Image=icon.ToBitmap();logo.SizeMode=PictureBoxSizeMode.Zoom;Place(this,logo,22,19,48,48);
-            title=LabelOf(this,84,13,412,35);title.Font=new Font("Segoe UI Semibold",17F,FontStyle.Bold);
-            sub=LabelOf(this,84,50,412,46);sub.TextAlign=ContentAlignment.TopLeft;sub.ForeColor=Muted;
-            Panel card=new Panel();card.BackColor=Color.White;Place(this,card,20,104,480,246);
-            languageLabel=LabelOf(card,16,10,244,36);
-            language=new ComboBox();language.DropDownStyle=ComboBoxStyle.DropDownList;language.Items.AddRange(new object[]{"English","Русский"});Place(card,language,286,16,174,28);
-            section=LabelOf(card,16,54,442,28);section.Font=new Font("Segoe UI Semibold",11F,FontStyle.Bold);
-            desktop=Check(card,16,87,442,30,upgrade?Installer.DesktopExists():true);
-            startup=Check(card,16,120,442,30,Installer.Startup());
-            launch=Check(card,16,153,442,30,true);
-            folderLabel=LabelOf(card,16,188,442,23);
-            location=new TextBox();location.ReadOnly=true;location.Text=Installer.Folder;location.BackColor=Canvas;Place(card,location,16,216,448,25);
-            note=LabelOf(this,23,355,474,35);note.ForeColor=Muted;note.Font=new Font("Segoe UI",9F);
-            done=LabelOf(this,23,104,474,236);done.Font=new Font("Segoe UI",13F);done.Visible=false;
-            cancel=new Button();cancel.FlatStyle=FlatStyle.Flat;cancel.FlatAppearance.BorderColor=Color.FromArgb(204,213,226);cancel.BackColor=Color.White;cancel.ForeColor=Ink;
+            title=LabelOf(this,84,13,492,35);title.Font=Localization.UiFont(18F,FontStyle.Bold,true);
+            sub=LabelOf(this,84,50,492,46);sub.TextAlign=ContentAlignment.TopLeft;sub.ForeColor=Muted;
+            Panel card=new Panel();card.BackColor=Color.White;Place(this,card,20,104,560,246);
+            languageLabel=LabelOf(card,16,10,300,36);
+            language=new ComboBox();language.DropDownStyle=ComboBoxStyle.DropDownList;language.Items.AddRange(Localization.Names);Place(card,language,336,16,204,30);
+            section=LabelOf(card,16,54,522,28);section.Font=Localization.UiFont(11F,FontStyle.Bold,true);
+            desktop=Check(card,16,87,522,30,upgrade?Installer.DesktopExists():true);
+            startup=Check(card,16,120,522,30,Installer.Startup());
+            launch=Check(card,16,153,522,30,true);
+            folderLabel=LabelOf(card,16,188,522,23);
+            location=new TextBox();location.ReadOnly=true;location.Text=Installer.Folder;location.BackColor=Canvas;Place(card,location,16,216,528,25);
+            note=LabelOf(this,23,355,554,53);note.ForeColor=Muted;note.Font=Localization.UiFont(9F,FontStyle.Regular,false);
+            done=LabelOf(this,23,104,554,236);done.Font=Localization.UiFont(13F,FontStyle.Regular,false);done.Visible=false;
+            cancel=new Button();cancel.FlatStyle=FlatStyle.Flat;cancel.FlatAppearance.BorderColor=Color.FromArgb(205,205,205);cancel.BackColor=Color.White;cancel.ForeColor=Ink;
             install=new Button();install.FlatStyle=FlatStyle.Flat;install.FlatAppearance.BorderSize=0;install.BackColor=Accent;install.ForeColor=Color.White;
-            Place(this,cancel,230,397,110,36);Place(this,install,350,397,150,36);
+            Place(this,cancel,250,423,150,38);Place(this,install,412,423,168,38);
             cancel.Click+=delegate{Close();};install.Click+=delegate{
                 if(completed){if(launch.Checked)try{Installer.Launch();}catch(Exception ex){MessageBox.Show(ex.Message,"WallpaperMask",MessageBoxButtons.OK,MessageBoxIcon.Warning);}Close();return;}
                 install.Enabled=false;cancel.Enabled=false;
@@ -255,31 +267,34 @@ namespace WallpaperMaskInstaller {
                     card.Visible=false;note.Visible=false;done.Visible=true;
                     UpdateLanguage();cancel.Visible=false;
                 }catch(Exception ex){
-                    MessageBox.Show(T("Setup could not finish: ","Не удалось завершить установку: ")+ex.Message,"WallpaperMask",MessageBoxButtons.OK,MessageBoxIcon.Error);
+                    MessageBox.Show(T("Setup could not finish: ","Не удалось завершить установку: ")+ex.Message,"WallpaperMask",MessageBoxButtons.OK,MessageBoxIcon.Error,MessageBoxDefaultButton.Button1,Localization.DialogOptions(Lang));
                     cancel.Enabled=true;
                 }finally{install.Enabled=true;}
             };
             AcceptButton=install;CancelButton=cancel;
-            language.SelectedIndex=lang=="ru"?1:0;language.SelectedIndexChanged+=delegate{UpdateLanguage();};
+            layout.Capture(this);
+            language.SelectedIndex=Localization.Index(lang);language.SelectedIndexChanged+=delegate{UpdateLanguage();};
             UpdateLanguage();ResumeLayout(true);
         }
         void UpdateLanguage(){
             Text=T("WallpaperMask Setup","Установка WallpaperMask");
             title.Text="WallpaperMask";
-            sub.Text=T("Version "+Installer.Version+" · "+(upgrade?"Update":"Install")+" for the current Windows user","Версия "+Installer.Version+" · "+(upgrade?"Обновление":"Установка")+" для текущего пользователя Windows");
+            sub.Text=String.Format(upgrade?T("Version {0} · Update for the current Windows user","Версия {0} · Обновление для текущего пользователя Windows"):T("Version {0} · Install for the current Windows user","Версия {0} · Установка для текущего пользователя Windows"),Installer.Version);
             languageLabel.Text=T("Installer and app language","Язык установщика и приложения");
             section.Text=T("Installation options","Параметры установки");
             desktop.Text=T("Create a desktop shortcut","Создать ярлык на рабочем столе");
             startup.Text=T("Start with Windows","Запускать при входе в Windows");
             launch.Text=T("Open WallpaperMask after setup","Открыть WallpaperMask после установки");
             folderLabel.Text=T("Install location","Папка установки");
-            note.Text=T("No administrator rights needed. Test Mode and your wallpaper are unchanged.","Права администратора не нужны. Test Mode и обои останутся без изменений.");
+            note.Text=upgrade?T("Your existing settings will be kept.","Текущие настройки будут сохранены."):T("No administrator rights needed. Your wallpaper is unchanged.","Права администратора не нужны. Обои останутся без изменений.");
             cancel.Text=T("Cancel","Отмена");
             install.Text=completed?T("Finish","Готово"):(upgrade?T("Update","Обновить"):T("Install","Установить"));
-            done.Text=T("WallpaperMask is ready.\n\n"+(launch.Checked?"Click Finish to open the application.":"Click Finish to close setup."),"WallpaperMask готов к работе.\n\n"+(launch.Checked?"Нажмите «Готово», чтобы открыть приложение.":"Нажмите «Готово», чтобы закрыть установщик."));
+            done.Text=T("WallpaperMask is ready.","WallpaperMask готов к работе.")+"\n\n"+(launch.Checked?T("Click Finish to open the application.","Нажмите «Готово», чтобы открыть приложение."):T("Click Finish to close setup.","Нажмите «Готово», чтобы закрыть установщик."));
+            layout.Apply(this,Lang);
         }
         protected override void Dispose(bool disposing){if(disposing&&logo!=null&&logo.Image!=null){logo.Image.Dispose();logo.Image=null;}base.Dispose(disposing);}
-        public void SelectLanguage(string value){language.SelectedIndex=value=="ru"?1:0;}
+        public void SelectLanguage(string value){language.SelectedIndex=Localization.Index(value);}
+        internal void VerifyLayout(){layout.Verify(this,Lang);}
     }
 
     static class Program {
@@ -299,15 +314,16 @@ namespace WallpaperMaskInstaller {
                         Directory.CreateDirectory(args[1]);
                         using(SetupWindow f=new SetupWindow(icon,"en",true)){
                             f.ShowInTaskbar=false;f.Opacity=0;f.Show();Application.DoEvents();
-                            foreach(string lang in new string[]{"en","ru"}){
-                                f.SelectLanguage(lang);Application.DoEvents();f.PerformLayout();
+                            Localization.Verify();
+                            foreach(string lang in Localization.Codes){
+                                f.SelectLanguage(lang);Application.DoEvents();f.PerformLayout();f.VerifyLayout();
                                 using(Bitmap b=new Bitmap(f.Width,f.Height)){f.DrawToBitmap(b,new Rectangle(0,0,b.Width,b.Height));b.Save(Path.Combine(args[1],"setup-"+lang+".png"));}
                             }
                             f.Close();
                         }
                         return 0;
                     }
-                    using(SetupWindow f=new SetupWindow(icon,Installer.CurrentLanguage(),false)){Application.Run(f);}
+                    using(SetupWindow f=new SetupWindow(icon,File.Exists(Installer.App)?Installer.CurrentLanguage():Localization.SystemLanguage(),false)){Application.Run(f);}
                 }
                 return 0;
             }catch(Exception ex){MessageBox.Show(ex.Message,"WallpaperMask Setup",MessageBoxButtons.OK,MessageBoxIcon.Error);return 1;}

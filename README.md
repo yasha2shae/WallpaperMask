@@ -4,27 +4,30 @@ A lightweight Windows utility that visually hides unwanted desktop watermarks, t
 
 ## Download
 
-Version **2.0.0**, Windows 10/11 x64. [Download WallpaperMask-Setup.exe](downloads/v2.0.0/WallpaperMask-Setup.exe?raw=true) or view the [download folder](downloads/v2.0.0/).
+Version **2.1.0**, Windows 10/11 x64. [Download WallpaperMask-Setup.exe](downloads/v2.1.0/WallpaperMask-Setup.exe?raw=true) or view the [download folder](downloads/v2.1.0/).
 
 The installer is not Authenticode-signed; Windows may display an unknown-publisher warning. Verify the release SHA-256 before running it.
 
-SHA-256 (original 2.0.0 installer, also in [SHA256SUMS.txt](downloads/v2.0.0/SHA256SUMS.txt)):
+SHA-256 (2.1.0 installer, also in [SHA256SUMS.txt](downloads/v2.1.0/SHA256SUMS.txt)):
 ```
-9f6a867fbe68ae9b1ced97fed7d088914a2e953a0d469840eed30821533b2e20
+f10864722a75ac911dacf3b5e823a6876a9627d942eee4318d930caa08a04ef9
 ```
 
 ## Features
 
 - Desktop-only, click-through wallpaper overlay on the primary display.
 - Adjustable width, height, and right/bottom offsets at different display scales.
-- English and Russian interface, tray controls, and optional startup with Windows.
+- Windows 11-inspired settings and setup, with 11 languages: English, Russian, German, French, Spanish, Italian, Polish, Simplified Chinese, Japanese, Hebrew, and Arabic.
+- Mirrored right-to-left settings and setup for Hebrew and Arabic, and RTL tray menus.
+- Fresh installations select the Windows display language when supported, falling back to English. Updates retain the existing language unless you select another.
+- Existing mask size, position, enabled state (saved from 2.1.0 onward), startup and desktop shortcut preferences are retained by default during updates.
 - Refreshes when the wallpaper changes; supports common wallpaper placement modes.
 - Per-user installation, optional desktop shortcut, and standard uninstall entry.
 - No network service or telemetry implemented in the source.
 
 ## Usage
 
-1. Run the setup and select a language.
+1. Run the setup and select a language if desired (Windows display language by default on fresh installations). To update, run the new installer over the existing version.
 2. Choose whether to create a desktop shortcut and start with Windows.
 3. Double-click the tray icon to adjust the mask rectangle.
 4. Toggle or exit from the tray to reveal the original watermark again.
@@ -45,7 +48,7 @@ The script compiles the application and the self-contained installer into `build
 
 WallpaperMask визуально скрывает водяные знаки, надписи и другие нежелательные элементы на рабочем столе Windows, накладывая совпадающий фрагмент обоев на выбранную область. Программа не изменяет настройки или системные файлы Windows.
 
-Поддерживаются Windows 10/11 x64, выбор русского или английского языка, настройка размеров и положения маски, значок в трее и опциональный автозапуск. Установщик не подписан цифровой подписью.
+Поддерживаются Windows 10/11 x64 и 11 языков: английский, русский, немецкий, французский, испанский, итальянский, польский, упрощённый китайский, японский, иврит и арабский. Для иврита и арабского интерфейс зеркальный. При первой установке выбирается язык Windows (если он не поддерживается — английский), при обновлении сохраняются язык, размеры и положение маски, автозапуск и ярлык, если пользователь не меняет соответствующие параметры. Начиная с 2.1.0 сохраняется также состояние маски. Интерфейс оформлен в стиле Windows 11. Установщик не подписан цифровой подписью.
 
 ## Credits
 
